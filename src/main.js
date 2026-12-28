@@ -54,7 +54,7 @@ function readXR(frame, dt) {
 addEventListener('keydown', e => { if (e.target.closest?.('button,input,select') && e.code === 'Space') return; keys[e.code] = true; if (e.code === 'KeyC' && !e.repeat) view = view === 'ride' ? 'chase' : 'ride'; if (/^(Arrow|Space)/.test(e.code) && mode === 'ride') e.preventDefault(); if (e.code === 'Escape' && mode === 'ride') toTitle(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function readFlat(dt) {
-  const k = (...c) => c.some(x => keys[x]) ? 1 : 0; let p = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), r = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), t = .5 + .4 * k('Space') - .4 * k('ShiftLeft', 'ShiftRight'), b = k('KeyF'), fix = k('KeyR'), again = k('KeyT');
+  const k = (...c) => c.some(x => keys[x]) ? 1 : 0; let p = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), r = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), t = .5 + .4 * k('Space') - .5 * k('ShiftLeft', 'ShiftRight'), b = k('KeyF'), fix = k('KeyR'), again = k('KeyT');
   if (bike.grounded && !k('Space')) t = 0; const g = [...(navigator.getGamepads?.() || [])].find(q => q && q.mapping === 'standard');
   if (g) { const d = v => Math.abs(v) < .12 ? 0 : v; if (d(g.axes[0]) || d(g.axes[1])) { r = d(g.axes[0]); p = -d(g.axes[1]); } const q = g.buttons[7].value - g.buttons[6].value; if (q) t = .5 + q * .5; b ||= g.buttons[0].pressed; fix ||= g.buttons[2].pressed; again ||= g.buttons[3].pressed; }
   if (touch.on) { p = -touch.y; r = touch.x; t = bike.grounded && touch.twist < .56 ? 0 : touch.twist; b ||= touch.boost; }

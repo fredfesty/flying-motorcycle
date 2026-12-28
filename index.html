@@ -37,7 +37,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
 .phone{display:none}@media(pointer:coarse){.phone{display:grid}.pads{display:none}}.hasvr .phone{display:none!important}.hasvr .pads{display:grid!important}.riding{touch-action:none;-webkit-touch-callout:none}
 @media(max-height:620px){dl{margin-top:14px;font-size:14px;gap:4px 20px}#title p{display:none}h1{font-size:52px}}@media(max-width:560px){dl{grid-template-columns:1fr 1fr;font-size:15px;gap:10px 18px;margin-top:18px}#title p{font-size:17px;margin-bottom:14px}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./src/audio.js":"./src/audio.js?v=fa3b5df2","./src/autopilot.js":"./src/autopilot.js?v=fa3b5df2","./src/bars.js":"./src/bars.js?v=fa3b5df2","./src/bike.js":"./src/bike.js?v=fa3b5df2","./src/laps.js":"./src/laps.js?v=fa3b5df2","./src/main.js":"./src/main.js?v=fa3b5df2","./src/physics.js":"./src/physics.js?v=fa3b5df2","./src/relics.js":"./src/relics.js?v=fa3b5df2","./src/scenery.js":"./src/scenery.js?v=fa3b5df2","./src/world.js":"./src/world.js?v=fa3b5df2"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./src/audio.js":"./src/audio.js?v=44040005","./src/autopilot.js":"./src/autopilot.js?v=44040005","./src/bars.js":"./src/bars.js?v=44040005","./src/bike.js":"./src/bike.js?v=44040005","./src/laps.js":"./src/laps.js?v=44040005","./src/main.js":"./src/main.js?v=44040005","./src/physics.js":"./src/physics.js?v=44040005","./src/relics.js":"./src/relics.js?v=44040005","./src/scenery.js":"./src/scenery.js?v=44040005","./src/world.js":"./src/world.js?v=44040005"}}</script>
 </head>
 <body>
 <div id="view"></div>
@@ -52,7 +52,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
     <label for="quality">Picture <select id="quality"><option value="sharp">Sharp</option><option value="smooth">Smoother</option></select></label>
   </div>
   <div id="msg" role="status"></div>
-  <span id="ver">Version fa3b5df2</span>
+  <span id="ver">Version 44040005</span>
   <dl class="phone">
     <div><dt>Right thumb: Power</dt><dd>Slide up to rise, down to sink. Let go to hover.</dd></div>
     <div><dt>Left thumb: round pad</dt><dd>Up to go, down to slow, sideways to turn.</dd></div>
@@ -65,13 +65,13 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
     <div><dt>Lean the bars</dt><dd>Turn. The nose follows.</dd></div>
     <div><dt>Left X or thumbstick</dt><dd>Boost.</dd></div>
     <div><dt>Hold A, hold B</dt><dd>A repairs. B restarts.</dd></div>
-    <div id="novr"><dt>Keyboard</dt><dd>WASD, Space up, Shift down, F boost, hold R repair, hold T restart, C view. Move the mouse to look.</dd></div>
+    <div id="novr"><dt>Keyboard</dt><dd>WASD. Space: rise, or go faster with W. Shift: sink, or dive with W. F boost, hold R repair, hold T restart, C view. Move the mouse to look.</dd></div>
   </dl>
 </main>
 <div id="fps" aria-label="Frames per second, averaged over 5 seconds">– fps</div>
 <div id="ride"><div id="say"></div><div id="hint">WASD tilt and lean, Space up, Shift down, F boost, R repair, T restart, C view, move the mouse to look</div><button id="bExit">Stop</button>
   <div id="thumb"><div id="pad" aria-label="Tilt and lean"><i></i></div><button id="bBoost">Boost</button><div id="fix"><button id="bFix">Hold: repair</button><button id="bAgain">Hold: restart</button></div><div id="power" aria-label="Power"><i></i><b>Power</b></div></div>
 </div>
-<script type="module" src="./src/main.js?v=fa3b5df2"></script>
+<script type="module" src="./src/main.js?v=44040005"></script>
 </body>
 </html>

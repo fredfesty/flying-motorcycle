@@ -20,7 +20,8 @@ The number marked **fps** (dashboard, and top left on a normal screen) is averag
 | What you do | What happens |
 |---|---|
 | Twist the right grip back | More power. About half a twist hovers |
-| Push the bars forward | Nose down, go forward |
+| Push the bars forward | Nose down, go forward. More power now means faster, not higher |
+| Close the grip | Sink. With the nose down too, dive |
 | Pull the bars back | Slow down. At speed, swoop up |
 | Lean the bars left or right | Turn. The nose follows |
 | Left X, Y or a thumbstick click | Boost (pushes the way the bike is tilted) |

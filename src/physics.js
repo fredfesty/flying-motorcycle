@@ -7,7 +7,9 @@ export const TUNE = {
   maxTilt: 0.68,      // nose-down angle with the bar fully forward (radians)
   maxTiltBack: 0.50,  // nose-up angle with the bar fully back
   maxLean: 0.80,      // lean angle with the bar fully sideways
-  power: 8.5,         // extra lift at full twist (m/s2). Half twist = hover
+  power: 8.5,         // extra push at full twist (m/s2). Half twist = hover
+  sink: 14,           // how hard it drops with the grip closed (m/s2)
+  dive: 1,            // gentle sink when the nose is fully down (m/s2)
   boost: 15,          // extra push while boost is held (m/s2)
   drag: 0.0052,       // air drag
   bend: 7, kill: 15,  // hit speeds (m/s) that bend / knock out a rotor
@@ -19,7 +21,7 @@ const REST = .62;
 
 export function makeBike() {
   const b = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, roll: 0, wy: 0, wp: 0, wr: 0,
-    health: [1, 1, 1, 1], thrust: [0, 0, 0, 0], spin: [0, 0, 0, 0], grounded: true, speed: 0, clear: 5, t: 0, cool: 0, events: [], boost: false };
+    health: [1, 1, 1, 1], thrust: [0, 0, 0, 0], spin: [0, 0, 0, 0], grounded: true, speed: 0, clear: 5, under: 5, t: 0, cool: 0, events: [], boost: false };
   reset(b); return b;
 }
 export function reset(b) {
@@ -55,7 +57,11 @@ export function step(b, inp, dt) {
   const twist = clamp(inp.twist, 0, 1), idle = b.grounded && twist < .42 && !inp.boost;
   if (b.grounded) { tp *= .15; tr *= .15; }
   const tilt = Math.max(.6, Math.cos(b.pitch) * Math.cos(b.roll)), comp = lerp(1, 1 / tilt, .92);
-  let F = idle ? 1.5 : (G + (twist - .5) * 2 * TUNE.power) * comp + (inp.boost ? TUNE.boost : 0);
+  // Power goes where the bike points: level = up, nose down = forward. Fully nose down, only a little of it still lifts.
+  const down = clamp(-b.pitch / TUNE.maxTilt, 0, 1), extra = twist > .5 ? (twist - .5) * 2 * TUNE.power : 0, kick = inp.boost ? TUNE.boost : 0, up = 1 - .85 * down;
+  const climb = twist > .5 ? extra * up : (twist - .5) * 2 * TUNE.sink * (.6 + .4 * Math.min(1, b.clear / 6));
+  let F = idle ? 1.5 : Math.max(0, G + climb - TUNE.dive * down) * comp + kick * up;
+  const surge = b.grounded ? 0 : (extra * .55 + kick * .85) * down;
   // 2. the flight computer: torque needed to reach those angles
   const wantR = clamp(42 * (tr - b.roll) - 12 * b.wr, -30, 30) / ARM, wantP = clamp(36 * (tp - b.pitch) - 11.5 * b.wp, -30, 30) / ARM;
   const T = b.thrust; for (let i = 0; i < 4; i++) T[i] = F / 4 + (SX[i] * wantR + SP[i] * wantP) / 4;
@@ -81,7 +87,10 @@ export function step(b, inp, dt) {
   // 5. forces
   const M = rotation(b), ground = Math.max(0, 1 - b.clear / 3) * 1.6; let lift = S + (b.grounded ? 0 : ground);
   const sp = Math.hypot(v.x, v.y, v.z), D = TUNE.drag * sp + .04;
-  let ax = M[1] * lift - v.x * D, ay = M[4] * lift - G - v.y * (D + .75), az = M[7] * lift - v.z * D;
+  const power4 = (b.health[0] + b.health[1] + b.health[2] + b.health[3]) / 4;
+  let ax = M[1] * lift - v.x * D, ay = M[4] * lift - G - v.y * (D + .75 - .55 * down * clamp(1 - twist * 2, 0, 1)), az = M[7] * lift - v.z * D;
+  ax -= sy * surge * power4; az -= cy * surge * power4;
+  if (!b.grounded && b.under < 14) { const over = -v.y - (3.2 + Math.max(0, b.under - 1) * 1.1); if (over > 0) ay += Math.min(26, over * 6) * power4; } // soft catch near the ground
   const slip = -side * .75; ax += cy * slip; az += -sy * slip;                 // body side-area: stops endless sliding
   if (b.pitch > 0 && fwd > 0) ay += Math.min(14, .055 * fwd * fwd * b.pitch); // nose up at speed: swoop up
   v.x += ax * dt; v.y += ay * dt; v.z += az * dt;
@@ -89,7 +98,7 @@ export function step(b, inp, dt) {
   p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
   // 6. touching things
   let touch = false; b.clear = 99;
-  const c0 = solid(p.x, p.y, p.z); b.clear = c0.dist;
+  const c0 = solid(p.x, p.y, p.z); b.clear = c0.dist; b.under = c0.ny > .75 ? c0.dist : 99;
   if (c0.dist < 3.2) for (let i = 0; i < 5; i++) {
     const o = i < 4 ? ROTORS[i] : [0, 0, 0], r = i < 4 ? .60 : REST;
     const ox = M[0] * o[0] + M[1] * o[1] + M[2] * o[2], oy = M[3] * o[0] + M[4] * o[1] + M[5] * o[2], oz = M[6] * o[0] + M[7] * o[1] + M[8] * o[2];
