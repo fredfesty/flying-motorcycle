@@ -66,12 +66,9 @@ function readFlat(dt) {
   const sp = e => { const b = pw.getBoundingClientRect(); touch.twist = Math.min(1, Math.max(0, 1 - (e.clientY - b.top) / b.height)); pw.firstElementChild.style.height = touch.twist * 100 + '%'; }; pw.onpointerdown = e => { touch.on = true; pw.setPointerCapture(e.pointerId); sp(e); }; pw.onpointermove = e => { if (pw.hasPointerCapture(e.pointerId)) sp(e); }; pw.onpointerup = pw.onpointercancel = () => { touch.twist = .5; pw.firstElementChild.style.height = '50%'; };
   const hb = (id, k) => { $(id).onpointerdown = () => { touch.on = true; keys[k] = true; }; $(id).onpointerup = $(id).onpointercancel = $(id).onpointerleave = () => { keys[k] = false; }; }; hb('bBoost', 'KeyF'); hb('bFix', 'KeyR'); hb('bAgain', 'KeyT'); $('bExit').onclick = toTitle; }
 
-// drag with the mouse to look around on a normal screen. Let go and you look ahead again
-const peek = { on: false, x: 0, y: 0, tx: 0, ty: 0 };
-$('view').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && mode === 'ride') { peek.on = true; $('view').setPointerCapture(e.pointerId); } });
-$('view').addEventListener('pointermove', e => { if (peek.on) { peek.tx = Math.max(-2.8, Math.min(2.8, peek.tx - e.movementX * .005)); peek.ty = Math.max(-1.1, Math.min(1.1, peek.ty - e.movementY * .005)); } });
-for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, () => { peek.on = false; peek.tx = peek.ty = 0; });
-
+// Just move the mouse to look around. No button. Leave it still and you look ahead again
+const peek = { x: 0, y: 0, tx: 0, ty: 0, still: 9 };
+$('view').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || mode !== 'ride' || renderer.xr.isPresenting) return; peek.still = 0; peek.tx = Math.max(-2.6, Math.min(2.6, peek.tx - e.movementX * .004)); peek.ty = Math.max(-1, Math.min(1, peek.ty - e.movementY * .003)); });
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) addEventListener(n, e => { if (mode === 'ride') e.preventDefault(); }); // no zooming or menus by accident on a phone
 
 // ---- start, stop
@@ -112,13 +109,14 @@ function frame(ms, xrf) {
   draw(dt, vrOn);
   if (vrOn && !paused && dt > 0) { avg += (dt * 1000 - avg) * .03; slowFor = avg > 15.2 ? slowFor + dt : Math.max(0, slowFor - dt * .3); if (slowFor > 2) { slowFor = 0; world.detail = Math.max(.4, world.detail - .15); renderer.xr.setFoveation(1); if (++drops === 4 && quality === 'sharp') { quality = 'smooth'; store.set('quality', quality); $('quality').value = quality; note.show('Running a bit slow', 'Leave VR and come back for a smoother picture', 5); } } } // falling behind: draw fewer far plants
 }
-let rumbleAt = 0;
+let rumbleAt = 0, bend = 0; // bend: the eyes lead into a turn
 function draw(dt, vrOn) {
-  const b = bike, p = b.pos; model.root.position.set(p.x, p.y, p.z); model.root.quaternion.setFromEuler(E.set(b.pitch, b.yaw, b.roll)); model.root.updateMatrixWorld();
+  const b = bike, p = b.pos; model.root.position.set(p.x, p.y, p.z); const flatRide = !vrOn && view === 'ride' && mode === 'ride'; // on a flat screen the eyes stay on the horizon, and the bike in front is drawn tipping less, so the dashboard stays in sight
+  model.root.quaternion.setFromEuler(E.set(b.pitch * (flatRide ? .38 : 1), b.yaw, b.roll)); model.root.updateMatrixWorld();
   const lit = world.sunny(p.x, p.z, p.y); model.lit = (model.lit ?? lit) + (lit - (model.lit ?? lit)) * Math.min(1, dt * 7 + (dt ? 0 : 1));
   model.update(b, inp, laps, time, dt, model.lit);
   model.rider.visible = !(vrOn || view === 'ride' && mode === 'ride');
-  if (!model.rider.visible) { rig.position.set(p.x, p.y, p.z); Q.setFromEuler(E.set(b.pitch * comfort, b.yaw, b.roll * comfort)); rig.quaternion.copy(Q); if (!vrOn) { seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.copy(EYE); const k = 1 - Math.exp(-dt * 12); peek.x += (peek.tx - peek.x) * k; peek.y += (peek.ty - peek.y) * k; camera.rotation.set(-.20 + (innerWidth < innerHeight ? .06 : 0) + peek.y, peek.x, 0, 'YXZ'); } }
+  if (!model.rider.visible) { rig.position.set(p.x, p.y, p.z); Q.setFromEuler(E.set(vrOn ? b.pitch * comfort : Math.max(0, b.pitch) * .15, b.yaw, b.roll * comfort)); rig.quaternion.copy(Q); if (!vrOn) { seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.copy(EYE); const k = 1 - Math.exp(-dt * 12), back = (peek.still += dt) > 1 ? Math.exp(-dt * 3) : 1; peek.tx *= back; peek.ty *= back; bend += (b.roll * .3 - bend) * (1 - Math.exp(-dt * 4)); peek.x += (peek.tx - peek.x) * k; peek.y += (peek.ty - peek.y) * k; camera.rotation.set(-.12 + peek.y, peek.x + bend, 0, 'YXZ'); } }
   else { // follow camera
     const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), tt = mode === 'title', side = tt ? Math.sin(time * .13) * 3.4 : 0; tmp.set(p.x + sy * 5.8 + cy * side, p.y + (tt ? 1.5 + Math.sin(time * .09) * .8 : 2), p.z + cy * 5.8 - sy * side); if (chase.distanceTo(tmp) > 40) chase.copy(tmp); chase.lerp(tmp, 1 - Math.exp(-dt * 5)); rig.position.copy(chase); rig.quaternion.identity(); seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.order = 'XYZ'; rig.updateMatrixWorld();
     const ox = mode === 'title' && innerWidth > 700 ? -3 : 0; look.set(p.x - sy * 5 + cy * ox, p.y + .7 + (innerWidth < innerHeight && tt ? -5 : 0), p.z - cy * 5 - sy * ox); camera.lookAt(look); }
