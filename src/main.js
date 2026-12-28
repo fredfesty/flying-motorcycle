@@ -66,6 +66,12 @@ function readFlat(dt) {
   const sp = e => { const b = pw.getBoundingClientRect(); touch.twist = Math.min(1, Math.max(0, 1 - (e.clientY - b.top) / b.height)); pw.firstElementChild.style.height = touch.twist * 100 + '%'; }; pw.onpointerdown = e => { touch.on = true; pw.setPointerCapture(e.pointerId); sp(e); }; pw.onpointermove = e => { if (pw.hasPointerCapture(e.pointerId)) sp(e); }; pw.onpointerup = pw.onpointercancel = () => { touch.twist = .5; pw.firstElementChild.style.height = '50%'; };
   const hb = (id, k) => { $(id).onpointerdown = () => { touch.on = true; keys[k] = true; }; $(id).onpointerup = $(id).onpointercancel = $(id).onpointerleave = () => { keys[k] = false; }; }; hb('bBoost', 'KeyF'); hb('bFix', 'KeyR'); hb('bAgain', 'KeyT'); $('bExit').onclick = toTitle; }
 
+// drag with the mouse to look around on a normal screen. Let go and you look ahead again
+const peek = { on: false, x: 0, y: 0, tx: 0, ty: 0 };
+$('view').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && mode === 'ride') { peek.on = true; $('view').setPointerCapture(e.pointerId); } });
+$('view').addEventListener('pointermove', e => { if (peek.on) { peek.tx = Math.max(-2.8, Math.min(2.8, peek.tx - e.movementX * .005)); peek.ty = Math.max(-1.1, Math.min(1.1, peek.ty - e.movementY * .005)); } });
+for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, () => { peek.on = false; peek.tx = peek.ty = 0; });
+
 // ---- start, stop
 function startRide() { mode = 'ride'; view = 'ride'; document.body.className = 'riding'; reset(bike); restartLap(laps); laps.s = 0; updateLaps(laps, bike, 0); audio.start(); audio.hush(false); note.clear(); bike.events.length = 0; }
 function toTitle() { mode = 'title'; document.body.className = ''; audio.hush(true); note.clear(); demoStart(); }
@@ -74,12 +80,15 @@ $('flat').onclick = () => { startRide(); note.show(matchMedia('(pointer:coarse)'
 let quality = store.get('quality') || 'sharp'; $('quality').value = quality; $('quality').onchange = e => { quality = e.target.value; store.set('quality', quality); };
 $('comfort').value = comfort >= .9 ? 'full' : comfort <= .05 ? 'level' : 'gentle'; $('comfort').onchange = e => { comfort = { level: 0, gentle: .35, full: 1 }[e.target.value]; store.set('comfort', comfort); };
 const vr = $('vr'); if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { vr.hidden = false; $('novr').hidden = true; } }).catch(() => {});
-vr.onclick = async () => { try { vr.disabled = true; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(quality === 'smooth' ? .8 : 1); world.detail = quality === 'smooth' ? .65 : 1; slowFor = drops = 0; avg = 13.9; placed = false; bars.ready = false; pose.left.seen = pose.right.seen = false; lost = 0; startRide(); renderer.xr.setFoveation(quality === 'smooth' ? 1 : .6);
+vr.onclick = async () => { try { vr.disabled = true; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(quality === 'smooth' ? .8 : 1); world.detail = quality === 'smooth' ? .65 : 1; slowFor = drops = 0; seen5.length = 0; avg = 13.9; placed = false; bars.ready = false; pose.left.seen = pose.right.seen = false; lost = 0; startRide(); renderer.xr.setFoveation(quality === 'smooth' ? 1 : .6);
   await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) await s.updateTargetFrameRate(r.includes(72) ? 72 : r[0]); } catch { /* keep the default */ } s.addEventListener('visibilitychange', () => { paused = s.visibilityState !== 'visible'; audio.hush(paused); }); s.addEventListener('end', () => { paused = false; seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); toTitle(); size(); }); } catch (e) { $('msg').textContent = 'VR did not start: ' + e.message; } finally { vr.disabled = false; } };
 
 function size() { if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w > h ? 72 : 88; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 
 const chase = new THREE.Vector3(), tmp = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), eye = new THREE.Vector3(), look = new THREE.Vector3();
+// frames per second, averaged over the last 5 seconds
+const seen5 = []; let fpsText = '';
+function countFrame(now) { if (seen5.length && now - seen5.at(-1) > 1) seen5.length = 0; seen5.push(now); while (now - seen5[0] > 5) seen5.shift(); const span = now - seen5[0]; bike.fps = span > .5 ? (seen5.length - 1) / span : 0; const t = bike.fps ? Math.round(bike.fps) + ' fps' : '– fps'; if (t !== fpsText) $('fps').textContent = fpsText = t; }
 let slowFor = 0, avg = 13.9, drops = 0;
 function rules(dt) {
   if (hold.repair > 0) { if (hold.repair > 1) { hold.repair = -99; repair(bike); note.show('Repaired', '', 2); audio.chime([392, 523, 659]); buzz('right', .5, 150); } else note.show('Hold to repair…', '', .3); }
@@ -89,13 +98,13 @@ function sim(dt) {
   acc = Math.min(acc + dt, .1); const H = 1 / 120;
   while (acc >= H) { acc -= H; const i = mode === 'title' ? autopilot(bike, { skill: .75, cruise: 25, alt: 12, wave: true }) : inp; if (mode === 'title') Object.assign(inp, i); step(bike, i, H); const ev = updateLaps(laps, bike, H);
     if (mode === 'ride' && ev) { if (ev === 'start') { note.show('Go!', '', 1.6); audio.chime([659, 988]); } else if (ev === 'missed') note.show('You left the canyon', 'This lap needs that section', 3); else { note.show((ev === 'best' ? 'Best lap  ' : 'Lap  ') + clock(laps.last), '', 5); audio.chime(ev === 'best' ? [523, 659, 784, 1047] : [523, 659]); if (ev === 'best') store.set('best', laps.best); } } }
-  bike.power = inp.twist; bike.fps = renderer.xr.isPresenting ? 1000 / avg : 0;
+  bike.power = inp.twist;
   for (const e of bike.events.splice(0)) { if (mode !== 'ride') continue; audio.hit(e.v); const L = e.rotor % 2 === 0, s = e.type === 'scrape' ? .25 : Math.min(1, .3 + e.v / 14); buzz('left', L ? s : s * .4, 40 + e.v * 12); buzz('right', L ? s * .4 : s, 40 + e.v * 12);
     if (e.type !== 'scrape') { model.rotors[e.rotor].grp.getWorldPosition(tmp); for (let i = 0; i < Math.min(20, e.v * 1.5); i++) smoke.puff(tmp, look.set(bike.vel.x, bike.vel.y, bike.vel.z), true); }
     const name = ['Front left', 'Front right', 'Rear left', 'Rear right'][e.rotor]; if (e.type === 'dead') note.show(`${name} rotor lost`, 'You can still fly on three. Hold A (or R) to repair', 5); else if (e.type === 'bent') note.show(`${name} rotor bent`, 'It will pull to that side', 3); }
 }
 function frame(ms, xrf) {
-  const now = ms / 1000, dt = Math.min(.1, Math.max(0, now - (frame.t ?? now))); frame.t = now; if (!world) return; time += dt; const vrOn = renderer.xr.isPresenting && xrf;
+  const now = ms / 1000, dt = Math.min(.1, Math.max(0, now - (frame.t ?? now))); frame.t = now; if (!world) return; countFrame(now); time += dt; const vrOn = renderer.xr.isPresenting && xrf;
   if (window.__game?.freeze) { draw(0, vrOn); return; }
   if (!paused) { if (mode === 'ride') { if (vrOn) readXR(xrf, dt); else readFlat(dt); rules(dt); } sim(dt); }
   draw(dt, vrOn);
@@ -107,9 +116,9 @@ function draw(dt, vrOn) {
   const lit = world.sunny(p.x, p.z, p.y); model.lit = (model.lit ?? lit) + (lit - (model.lit ?? lit)) * Math.min(1, dt * 7 + (dt ? 0 : 1));
   model.update(b, inp, laps, time, dt, model.lit);
   model.rider.visible = !(vrOn || view === 'ride' && mode === 'ride');
-  if (!model.rider.visible) { rig.position.set(p.x, p.y, p.z); Q.setFromEuler(E.set(b.pitch * comfort, b.yaw, b.roll * comfort)); rig.quaternion.copy(Q); if (!vrOn) { seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.copy(EYE); camera.rotation.set(-.20 + (innerWidth < innerHeight ? .06 : 0), 0, 0); } }
+  if (!model.rider.visible) { rig.position.set(p.x, p.y, p.z); Q.setFromEuler(E.set(b.pitch * comfort, b.yaw, b.roll * comfort)); rig.quaternion.copy(Q); if (!vrOn) { seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.copy(EYE); const k = 1 - Math.exp(-dt * 12); peek.x += (peek.tx - peek.x) * k; peek.y += (peek.ty - peek.y) * k; camera.rotation.set(-.20 + (innerWidth < innerHeight ? .06 : 0) + peek.y, peek.x, 0, 'YXZ'); } }
   else { // follow camera
-    const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), tt = mode === 'title', side = tt ? Math.sin(time * .13) * 3.4 : 0; tmp.set(p.x + sy * 5.8 + cy * side, p.y + (tt ? 1.5 + Math.sin(time * .09) * .8 : 2), p.z + cy * 5.8 - sy * side); if (chase.distanceTo(tmp) > 40) chase.copy(tmp); chase.lerp(tmp, 1 - Math.exp(-dt * 5)); rig.position.copy(chase); rig.quaternion.identity(); seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); rig.updateMatrixWorld();
+    const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), tt = mode === 'title', side = tt ? Math.sin(time * .13) * 3.4 : 0; tmp.set(p.x + sy * 5.8 + cy * side, p.y + (tt ? 1.5 + Math.sin(time * .09) * .8 : 2), p.z + cy * 5.8 - sy * side); if (chase.distanceTo(tmp) > 40) chase.copy(tmp); chase.lerp(tmp, 1 - Math.exp(-dt * 5)); rig.position.copy(chase); rig.quaternion.identity(); seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.order = 'XYZ'; rig.updateMatrixWorld();
     const ox = mode === 'title' && innerWidth > 700 ? -3 : 0; look.set(p.x - sy * 5 + cy * ox, p.y + .7 + (innerWidth < innerHeight && tt ? -5 : 0), p.z - cy * 5 - sy * ox); camera.lookAt(look); }
   rig.updateMatrixWorld(); camera.getWorldPosition(eye);
   sunL.position.set(p.x + SUN[0] * 20, p.y + SUN[1] * 20, p.z + SUN[2] * 20); sunL.target.position.set(p.x, p.y, p.z); sunL.intensity = 5.2 * model.lit; sky.intensity = .75 + .35 * model.lit;

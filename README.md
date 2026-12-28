@@ -13,6 +13,8 @@ It is a web page: nothing to install.
 4. Press any trigger, A or X. The game lines its bars up with yours.
 5. Roll the right grip back to take off.
 
+The number marked **fps** (dashboard, and top left on a normal screen) is averaged over the last 5 seconds. Aim for 72 in the headset.
+
 ## Controls
 
 | What you do | What happens |
@@ -26,16 +28,19 @@ It is a web page: nothing to install.
 | Hold B for 1 second | Back to the start |
 | Hold both triggers for 1 second | Set the resting place of the bars again |
 
-Without a headset: WASD to tilt and lean, Space up, Shift down, F boost, R repair, T restart, C outside view.
+Without a headset: WASD to tilt and lean, Space up, Shift down, F boost, R repair, T restart, C outside view. Drag the mouse to look around.
 A gamepad and a phone's touch screen work too.
 
 ## Building the handlebar
 
 - A T-shape on a floor pivot, able to lean forward, back, left and right.
-- One controller in each tube. The **right** tube must turn freely. The left one should not.
-- **Leave the front face of each controller uncovered.** The Quest finds them by lights on it.
-- It does not matter at what angle the controllers sit in the tubes.
-- Loose tubes, one in each hand, work too.
+- One controller strapped to each grip, just inside the hand, so the thumb reaches the buttons.
+- The **right** grip must turn freely, with its controller. The left one should not turn.
+- **Do not hide a controller inside a tube.** The Quest's cameras find it by small lights on its surface.
+- Keep each controller close to the bar. Its angle does not matter.
+- Loose grips, one in each hand, work too.
+
+![How to build the handlebar](docs/handlebar.png)
 
 ## Crashes
 

@@ -25,7 +25,8 @@ button,select{font:600 19px 'Sofia Sans',system-ui,sans-serif;min-height:54px;pa
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px 28px;margin:26px 0 0;max-width:1060px;font-size:16px}dt{font-weight:600;color:#ffb27a}dd{margin:0}
 .riding #title{display:none}#ride{display:none}.riding #ride{display:block}
 #say{position:fixed;top:12%;left:0;right:0;text-align:center;font:800 46px 'Sofia Sans Condensed',sans-serif;text-shadow:0 2px 14px #000;pointer-events:none}
-#hint{position:fixed;left:16px;top:14px;font-size:15px;opacity:.85;text-shadow:0 1px 5px #000}#bExit{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:16px;background:rgba(20,10,12,.55)}
+#hint{position:fixed;left:16px;top:40px;font-size:15px;opacity:.85;text-shadow:0 1px 5px #000}#bExit{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:16px;background:rgba(20,10,12,.55)}
+#fps{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));font-weight:600;font-size:16px;text-shadow:0 1px 5px #000;pointer-events:none;z-index:2}
 #thumb{display:none}@media(pointer:coarse){#hint,#novr{display:none}#thumb{display:block}}
 #pad,#power{position:fixed;bottom:max(26px,env(safe-area-inset-bottom));touch-action:none;background:rgba(20,10,12,.4);border:2px solid rgba(255,243,228,.4)}
 #pad{left:max(20px,env(safe-area-inset-left));width:136px;height:136px;border-radius:50%;display:grid;place-items:center}#pad i{width:56px;height:56px;border-radius:50%;background:rgba(255,243,228,.75)}
@@ -54,10 +55,11 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
     <div><dt>Lean the bars</dt><dd>Turn. The nose follows.</dd></div>
     <div><dt>Left X or thumbstick</dt><dd>Boost.</dd></div>
     <div><dt>Hold A, hold B</dt><dd>A repairs. B restarts.</dd></div>
-    <div id="novr"><dt>Keyboard</dt><dd>WASD, Space up, Shift down, F boost, R repair, T restart, C view.</dd></div>
+    <div id="novr"><dt>Keyboard</dt><dd>WASD, Space up, Shift down, F boost, hold R repair, hold T restart, C view. Drag the mouse to look.</dd></div>
   </dl>
 </main>
-<div id="ride"><div id="say"></div><div id="hint">WASD tilt and lean, Space up, Shift down, F boost, R repair, T restart, C view</div><button id="bExit">Stop</button>
+<div id="fps" aria-label="Frames per second, averaged over 5 seconds">– fps</div>
+<div id="ride"><div id="say"></div><div id="hint">WASD tilt and lean, Space up, Shift down, F boost, R repair, T restart, C view, drag the mouse to look</div><button id="bExit">Stop</button>
   <div id="thumb"><div id="pad" aria-label="Tilt and lean"><i></i></div><div id="extra"><button id="bBoost">Boost</button><button id="bFix">Hold: repair</button><button id="bAgain">Hold: restart</button></div><div id="power" aria-label="Power"><i></i><b>Power</b></div></div>
 </div>
 <script type="module" src="./src/main.js"></script>
