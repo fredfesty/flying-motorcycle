@@ -10,7 +10,7 @@ import { makeAudio } from './audio.js';
 
 const $ = id => document.getElementById(id), store = { get(k) { try { return localStorage.getItem('flybike.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('flybike.' + k, v); } catch { /* private window */ } } };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.6 : 2));
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.0);
 $('view').append(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, .05, 4200);
@@ -72,14 +72,16 @@ $('view').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' &
 $('view').addEventListener('pointermove', e => { if (peek.on) { peek.tx = Math.max(-2.8, Math.min(2.8, peek.tx - e.movementX * .005)); peek.ty = Math.max(-1.1, Math.min(1.1, peek.ty - e.movementY * .005)); } });
 for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, () => { peek.on = false; peek.tx = peek.ty = 0; });
 
+for (const n of ['gesturestart', 'dblclick', 'contextmenu']) addEventListener(n, e => { if (mode === 'ride') e.preventDefault(); }); // no zooming or menus by accident on a phone
+
 // ---- start, stop
-function startRide() { mode = 'ride'; view = 'ride'; document.body.className = 'riding'; reset(bike); restartLap(laps); laps.s = 0; updateLaps(laps, bike, 0); audio.start(); audio.hush(false); note.clear(); bike.events.length = 0; }
-function toTitle() { mode = 'title'; document.body.className = ''; audio.hush(true); note.clear(); demoStart(); }
+function startRide() { mode = 'ride'; view = 'ride'; document.body.classList.add('riding'); reset(bike); restartLap(laps); laps.s = 0; updateLaps(laps, bike, 0); audio.start(); audio.hush(false); note.clear(); bike.events.length = 0; }
+function toTitle() { mode = 'title'; document.body.classList.remove('riding'); audio.hush(true); note.clear(); demoStart(); }
 function demoStart() { reset(bike); const p = trackAt(3870); Object.assign(bike.pos, { x: p.x, y: 14, z: p.z }); bike.yaw = Math.atan2(-p.dx, -p.dz); bike.vel.x = p.dx * 20; bike.vel.z = p.dz * 20; bike.grounded = false; chase.set(p.x - p.dx * 7, 16, p.z - p.dz * 7); }
 $('flat').onclick = () => { startRide(); note.show(matchMedia('(pointer:coarse)').matches ? 'Slide Power up to take off' : 'Press Space to take off', 'Then tilt forward to go', 6); };
 let quality = store.get('quality') || 'sharp'; $('quality').value = quality; $('quality').onchange = e => { quality = e.target.value; store.set('quality', quality); };
 $('comfort').value = comfort >= .9 ? 'full' : comfort <= .05 ? 'level' : 'gentle'; $('comfort').onchange = e => { comfort = { level: 0, gentle: .35, full: 1 }[e.target.value]; store.set('comfort', comfort); };
-const vr = $('vr'); if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { vr.hidden = false; $('novr').hidden = true; } }).catch(() => {});
+const vr = $('vr'); if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { vr.hidden = false; document.body.classList.add('hasvr'); $('novr').hidden = true; } }).catch(() => {});
 vr.onclick = async () => { try { vr.disabled = true; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(quality === 'smooth' ? .8 : 1); world.detail = quality === 'smooth' ? .65 : 1; slowFor = drops = 0; seen5.length = 0; avg = 13.9; placed = false; bars.ready = false; pose.left.seen = pose.right.seen = false; lost = 0; startRide(); renderer.xr.setFoveation(quality === 'smooth' ? 1 : .6);
   await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) await s.updateTargetFrameRate(r.includes(72) ? 72 : r[0]); } catch { /* keep the default */ } s.addEventListener('visibilitychange', () => { paused = s.visibilityState !== 'visible'; audio.hush(paused); }); s.addEventListener('end', () => { paused = false; seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); toTitle(); size(); }); } catch (e) { $('msg').textContent = 'VR did not start: ' + e.message; } finally { vr.disabled = false; } };
 

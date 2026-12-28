@@ -29,7 +29,9 @@ The number marked **fps** (dashboard, and top left on a normal screen) is averag
 | Hold both triggers for 1 second | Set the resting place of the bars again |
 
 Without a headset: WASD to tilt and lean, Space up, Shift down, F boost, R repair, T restart, C outside view. Drag the mouse to look around.
-A gamepad and a phone's touch screen work too.
+A gamepad works too.
+
+On a phone: right thumb slides Power (let go to hover), left thumb tilts and turns on the round pad. Best with the phone sideways.
 
 ## Building the handlebar
 
