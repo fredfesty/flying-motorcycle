@@ -31,8 +31,9 @@ async function bytes(url, onPart) {
   const o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o.buffer;
 }
 export async function loadAll(base, progress) {
-  const meta = await (await fetch(base + 'canyon.json')).json();
-  const [bin, rock, sand, water, macro, sky] = await Promise.all([bytes(base + 'canyon.bin', n => progress(n / 5.4e6)), texture(base + 'rock.webp', { aniso: 4 }), texture(base + 'sand.webp', { aniso: 4 }), texture(base + 'water.webp'), texture(base + 'macro.webp'), texture(base + 'sky.webp', { mip: false, repeat: false })]);
+  const v = '?v=' + (new URL(import.meta.url).searchParams.get('v') || ''); // same version tag as the code
+  const meta = await (await fetch(base + 'canyon.json' + v)).json();
+  const [bin, rock, sand, water, macro, sky] = await Promise.all([bytes(base + 'canyon.bin' + v, n => progress(n / 5.4e6)), texture(base + 'rock.webp' + v, { aniso: 4 }), texture(base + 'sand.webp' + v, { aniso: 4 }), texture(base + 'water.webp' + v), texture(base + 'macro.webp' + v), texture(base + 'sky.webp' + v, { mip: false, repeat: false })]);
   sky.wrapS = THREE.RepeatWrapping; U.uRock.value = rock; U.uSand.value = sand; U.uWater.value = water; U.uMacro.value = macro; U.uSky.value = sky; U.uBands.value = bands();
   return { meta, bin };
 }

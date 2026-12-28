@@ -59,7 +59,7 @@ On a phone: right thumb slides Power (let go to hover), left thumb tilts and tur
 
 ## For whoever edits the code
 
-- There is no build step. The page runs the files as they are.
+- There is no build step. The page runs the files as they are. **After any change, run `node tools/stamp.mjs`**, or browsers may mix old and new files. The version shows top right on the start page.
 - `src/world.js` is the shape of the canyon. After changing it run `node tools/bake.mjs`.
 - `src/relics.js` makes the cabins, cars, fences and birds. Where they stand is in `src/world.js` (`WANT`).
 - `tools/bake-textures.mjs` paints the rock, sand, water and sky.

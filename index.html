@@ -21,7 +21,7 @@ h1{font:800 clamp(46px,8.4vw,112px)/.9 'Sofia Sans Condensed','Arial Narrow',san
 button,select{font:600 19px 'Sofia Sans',system-ui,sans-serif;min-height:54px;padding:0 26px;border-radius:10px;border:0;cursor:pointer;color:#fff3e4;background:rgba(255,243,228,.17)}select{padding:0 14px;font-size:17px}option{color:#111}
 #vr,#vr[hidden]~#flat{background:#e2571b;color:#fff}button:hover{filter:brightness(1.15)}:focus-visible{outline:3px solid #fff3e4;outline-offset:3px}
 #load{height:8px;width:min(360px,100%);background:rgba(255,243,228,.2);border-radius:4px;overflow:hidden}#bar{height:100%;width:0;background:#e2571b}
-#msg{color:#ffb9a0;margin-top:12px}#msg:empty{display:none}
+#msg{color:#ffb9a0;margin-top:12px}#msg:empty{display:none}#ver{position:fixed;right:16px;top:12px;font-size:14px;text-shadow:0 1px 5px #000}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px 28px;margin:26px 0 0;max-width:1060px;font-size:16px}dt{font-weight:600;color:#ffb27a}dd{margin:0}
 .riding #title{display:none}#ride{display:none}.riding #ride{display:block}
 #say{position:fixed;top:12%;left:0;right:0;text-align:center;font:800 46px 'Sofia Sans Condensed',sans-serif;text-shadow:0 2px 14px #000;pointer-events:none}
@@ -37,7 +37,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
 .phone{display:none}@media(pointer:coarse){.phone{display:grid}.pads{display:none}}.hasvr .phone{display:none!important}.hasvr .pads{display:grid!important}.riding{touch-action:none;-webkit-touch-callout:none}
 @media(max-height:620px){dl{margin-top:14px;font-size:14px;gap:4px 20px}#title p{display:none}h1{font-size:52px}}@media(max-width:560px){dl{grid-template-columns:1fr 1fr;font-size:15px;gap:10px 18px;margin-top:18px}#title p{font-size:17px;margin-bottom:14px}}
 </style>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./src/audio.js":"./src/audio.js?v=fa3b5df2","./src/autopilot.js":"./src/autopilot.js?v=fa3b5df2","./src/bars.js":"./src/bars.js?v=fa3b5df2","./src/bike.js":"./src/bike.js?v=fa3b5df2","./src/laps.js":"./src/laps.js?v=fa3b5df2","./src/main.js":"./src/main.js?v=fa3b5df2","./src/physics.js":"./src/physics.js?v=fa3b5df2","./src/relics.js":"./src/relics.js?v=fa3b5df2","./src/scenery.js":"./src/scenery.js?v=fa3b5df2","./src/world.js":"./src/world.js?v=fa3b5df2"}}</script>
 </head>
 <body>
 <div id="view"></div>
@@ -52,6 +52,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
     <label for="quality">Picture <select id="quality"><option value="sharp">Sharp</option><option value="smooth">Smoother</option></select></label>
   </div>
   <div id="msg" role="status"></div>
+  <span id="ver">Version fa3b5df2</span>
   <dl class="phone">
     <div><dt>Right thumb: Power</dt><dd>Slide up to rise, down to sink. Let go to hover.</dd></div>
     <div><dt>Left thumb: round pad</dt><dd>Up to go, down to slow, sideways to turn.</dd></div>
@@ -71,6 +72,6 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14p
 <div id="ride"><div id="say"></div><div id="hint">WASD tilt and lean, Space up, Shift down, F boost, R repair, T restart, C view, move the mouse to look</div><button id="bExit">Stop</button>
   <div id="thumb"><div id="pad" aria-label="Tilt and lean"><i></i></div><button id="bBoost">Boost</button><div id="fix"><button id="bFix">Hold: repair</button><button id="bAgain">Hold: restart</button></div><div id="power" aria-label="Power"><i></i><b>Power</b></div></div>
 </div>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/main.js?v=fa3b5df2"></script>
 </body>
 </html>
