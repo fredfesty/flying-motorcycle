@@ -57,7 +57,7 @@ export function step(b, inp, dt) {
   const tilt = Math.max(.6, Math.cos(b.pitch) * Math.cos(b.roll)), comp = lerp(1, 1 / tilt, .92);
   let F = idle ? 1.5 : (G + (twist - .5) * 2 * TUNE.power) * comp + (inp.boost ? TUNE.boost : 0);
   // 2. the flight computer: torque needed to reach those angles
-  const wantR = clamp(18 * (tr - b.roll) - 7.5 * b.wr, -26, 26) / ARM, wantP = clamp(18 * (tp - b.pitch) - 7.5 * b.wp, -26, 26) / ARM;
+  const wantR = clamp(42 * (tr - b.roll) - 12 * b.wr, -30, 30) / ARM, wantP = clamp(36 * (tp - b.pitch) - 11.5 * b.wp, -30, 30) / ARM;
   const T = b.thrust; for (let i = 0; i < 4; i++) T[i] = F / 4 + (SX[i] * wantR + SP[i] * wantP) / 4;
   for (let k = 0; k < 14; k++) { // share the work out, respecting broken rotors
     let R = 0, P = 0, S = 0; for (let i = 0; i < 4; i++) { T[i] = clamp(T[i], 0, TMAX * b.health[i]); R += SX[i] * T[i]; P += SP[i] * T[i]; S += T[i]; }
@@ -71,12 +71,13 @@ export function step(b, inp, dt) {
     R += SX[i] * real; P += SP[i] * real; S += real; Y += SPIN[i] * real;
     const sp = b.health[i] === 0 ? 0 : idle ? .22 : .45 + .55 * Math.sqrt(real / TMAX); b.spin[i] += (sp - b.spin[i]) * Math.min(1, dt * 6);
   }
+  if (b.health.includes(0)) { R += (wantR - R) * .5; P += (wantP - P) * .5; } // a gyro in the frame helps out on three rotors: hard, but saveable
   b.wr += R * ARM * dt; b.wp += P * ARM * dt;
   b.wr *= 1 - Math.min(1, .3 * dt); b.wp *= 1 - Math.min(1, .3 * dt);
   b.roll = clamp(b.roll + b.wr * dt, -1.25, 1.25); b.pitch = clamp(b.pitch + b.wp * dt, -1.1, 1.1);
   // 4. the nose follows the lean, like carving a bend
-  const turn = b.grounded ? 0 : clamp(G * Math.tan(clamp(b.roll, -1, 1)) / Math.max(9, Math.abs(fwd)), -1.15, 1.15) + Y * .035;
-  b.wy += (turn - b.wy) * Math.min(1, dt * 5); b.yaw += b.wy * dt;
+  const turn = b.grounded ? 0 : clamp(G * Math.tan(clamp(b.roll, -1, 1)) / Math.max(9, Math.abs(fwd)) * 1.2, -1.25, 1.25) + Y * .035;
+  b.wy += (turn - b.wy) * Math.min(1, dt * 9); b.yaw += b.wy * dt;
   // 5. forces
   const M = rotation(b), ground = Math.max(0, 1 - b.clear / 3) * 1.6; let lift = S + (b.grounded ? 0 : ground);
   const sp = Math.hypot(v.x, v.y, v.z), D = TUNE.drag * sp + .04;

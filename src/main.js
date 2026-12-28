@@ -37,7 +37,7 @@ function placeSeat() { // line the real bars up with the bars you see
 function guessSeat(frame) { const p = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (!p) return; const q = p.transform.orientation, o = p.transform.position, e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w), 'YXZ'); seat.rotation.y = -e.y; seat.position.copy(EYE).sub(new THREE.Vector3(o.x, o.y, o.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -e.y)); placed = true; }
 function readXR(frame, dt) {
   const space = renderer.xr.getReferenceSpace(); src.left = src.right = null; let blind = false;
-  for (const s of frame.session.inputSources) if (s.gamepad && (s.handedness === 'left' || s.handedness === 'right')) { src[s.handedness] = s; const p = s.gripSpace && frame.getPose(s.gripSpace, space), h = pose[s.handedness]; h.ok = !!p; if (p) { h.position.copy(p.transform.position); h.quaternion.copy(p.transform.orientation); if (p.emulatedPosition) blind = true; } }
+  for (const s of frame.session.inputSources) if (s.gamepad && (s.handedness === 'left' || s.handedness === 'right')) { src[s.handedness] = s; const p = s.gripSpace && frame.getPose(s.gripSpace, space), h = pose[s.handedness]; h.ok = !!p; if (p) { h.position.copy(p.transform.position); h.quaternion.copy(p.transform.orientation); if (!p.emulatedPosition) h.seen = true; else if (h.seen) blind = true; } } // some browsers always say "emulated": only believe it after a good fix
   if (!placed) guessSeat(frame);
   const both = src.left && src.right && pose.left.ok && pose.right.ok, edge = (n, v) => { const r = v && !was[n]; was[n] = v; return r; };
   const trig = [edge('lt', pressed('left', 0)), edge('rt', pressed('right', 0)), edge('a', pressed('right', 4)), edge('x', pressed('left', 4))].some(Boolean);
@@ -71,15 +71,16 @@ function startRide() { mode = 'ride'; view = 'ride'; document.body.className = '
 function toTitle() { mode = 'title'; document.body.className = ''; audio.hush(true); note.clear(); demoStart(); }
 function demoStart() { reset(bike); const p = trackAt(3870); Object.assign(bike.pos, { x: p.x, y: 14, z: p.z }); bike.yaw = Math.atan2(-p.dx, -p.dz); bike.vel.x = p.dx * 20; bike.vel.z = p.dz * 20; bike.grounded = false; chase.set(p.x - p.dx * 7, 16, p.z - p.dz * 7); }
 $('flat').onclick = () => { startRide(); note.show(matchMedia('(pointer:coarse)').matches ? 'Slide Power up to take off' : 'Press Space to take off', 'Then tilt forward to go', 6); };
+let quality = store.get('quality') || 'sharp'; $('quality').value = quality; $('quality').onchange = e => { quality = e.target.value; store.set('quality', quality); };
 $('comfort').value = comfort >= .9 ? 'full' : comfort <= .05 ? 'level' : 'gentle'; $('comfort').onchange = e => { comfort = { level: 0, gentle: .35, full: 1 }[e.target.value]; store.set('comfort', comfort); };
 const vr = $('vr'); if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { vr.hidden = false; $('novr').hidden = true; } }).catch(() => {});
-vr.onclick = async () => { try { vr.disabled = true; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); placed = false; bars.ready = false; lost = 0; startRide(); renderer.xr.setFoveation(.6);
+vr.onclick = async () => { try { vr.disabled = true; const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(quality === 'smooth' ? .8 : 1); world.detail = quality === 'smooth' ? .65 : 1; slowFor = drops = 0; avg = 13.9; placed = false; bars.ready = false; pose.left.seen = pose.right.seen = false; lost = 0; startRide(); renderer.xr.setFoveation(quality === 'smooth' ? 1 : .6);
   await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) await s.updateTargetFrameRate(r.includes(72) ? 72 : r[0]); } catch { /* keep the default */ } s.addEventListener('visibilitychange', () => { paused = s.visibilityState !== 'visible'; audio.hush(paused); }); s.addEventListener('end', () => { paused = false; seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); toTitle(); size(); }); } catch (e) { $('msg').textContent = 'VR did not start: ' + e.message; } finally { vr.disabled = false; } };
 
 function size() { if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w > h ? 72 : 88; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 
 const chase = new THREE.Vector3(), tmp = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), eye = new THREE.Vector3(), look = new THREE.Vector3();
-let slowFor = 0, avg = 13.9;
+let slowFor = 0, avg = 13.9, drops = 0;
 function rules(dt) {
   if (hold.repair > 0) { if (hold.repair > 1) { hold.repair = -99; repair(bike); note.show('Repaired', '', 2); audio.chime([392, 523, 659]); buzz('right', .5, 150); } else note.show('Hold to repair…', '', .3); }
   if (hold.restart > 0) { if (hold.restart > 1) { hold.restart = -99; reset(bike); restartLap(laps); laps.s = 0; updateLaps(laps, bike, 0); note.show('Back at the start', '', 2); audio.chime([659, 523]); } else note.show('Hold to restart…', '', .3); }
@@ -88,7 +89,7 @@ function sim(dt) {
   acc = Math.min(acc + dt, .1); const H = 1 / 120;
   while (acc >= H) { acc -= H; const i = mode === 'title' ? autopilot(bike, { skill: .75, cruise: 25, alt: 12, wave: true }) : inp; if (mode === 'title') Object.assign(inp, i); step(bike, i, H); const ev = updateLaps(laps, bike, H);
     if (mode === 'ride' && ev) { if (ev === 'start') { note.show('Go!', '', 1.6); audio.chime([659, 988]); } else if (ev === 'missed') note.show('You left the canyon', 'This lap needs that section', 3); else { note.show((ev === 'best' ? 'Best lap  ' : 'Lap  ') + clock(laps.last), '', 5); audio.chime(ev === 'best' ? [523, 659, 784, 1047] : [523, 659]); if (ev === 'best') store.set('best', laps.best); } } }
-  bike.power = inp.twist;
+  bike.power = inp.twist; bike.fps = renderer.xr.isPresenting ? 1000 / avg : 0;
   for (const e of bike.events.splice(0)) { if (mode !== 'ride') continue; audio.hit(e.v); const L = e.rotor % 2 === 0, s = e.type === 'scrape' ? .25 : Math.min(1, .3 + e.v / 14); buzz('left', L ? s : s * .4, 40 + e.v * 12); buzz('right', L ? s * .4 : s, 40 + e.v * 12);
     if (e.type !== 'scrape') { model.rotors[e.rotor].grp.getWorldPosition(tmp); for (let i = 0; i < Math.min(20, e.v * 1.5); i++) smoke.puff(tmp, look.set(bike.vel.x, bike.vel.y, bike.vel.z), true); }
     const name = ['Front left', 'Front right', 'Rear left', 'Rear right'][e.rotor]; if (e.type === 'dead') note.show(`${name} rotor lost`, 'You can still fly on three. Hold A (or R) to repair', 5); else if (e.type === 'bent') note.show(`${name} rotor bent`, 'It will pull to that side', 3); }
@@ -98,7 +99,7 @@ function frame(ms, xrf) {
   if (window.__game?.freeze) { draw(0, vrOn); return; }
   if (!paused) { if (mode === 'ride') { if (vrOn) readXR(xrf, dt); else readFlat(dt); rules(dt); } sim(dt); }
   draw(dt, vrOn);
-  if (vrOn && !paused && dt > 0) { avg += (dt * 1000 - avg) * .03; slowFor = avg > 15.2 ? slowFor + dt : Math.max(0, slowFor - dt * .3); if (slowFor > 2) { slowFor = 0; world.detail = Math.max(.4, world.detail - .15); renderer.xr.setFoveation(1); } } // falling behind: draw fewer far plants
+  if (vrOn && !paused && dt > 0) { avg += (dt * 1000 - avg) * .03; slowFor = avg > 15.2 ? slowFor + dt : Math.max(0, slowFor - dt * .3); if (slowFor > 2) { slowFor = 0; world.detail = Math.max(.4, world.detail - .15); renderer.xr.setFoveation(1); if (++drops === 4 && quality === 'sharp') { quality = 'smooth'; store.set('quality', quality); $('quality').value = quality; note.show('Running a bit slow', 'Leave VR and come back for a smoother picture', 5); } } } // falling behind: draw fewer far plants
 }
 let rumbleAt = 0;
 function draw(dt, vrOn) {
@@ -109,7 +110,7 @@ function draw(dt, vrOn) {
   if (!model.rider.visible) { rig.position.set(p.x, p.y, p.z); Q.setFromEuler(E.set(b.pitch * comfort, b.yaw, b.roll * comfort)); rig.quaternion.copy(Q); if (!vrOn) { seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.copy(EYE); camera.rotation.set(-.20 + (innerWidth < innerHeight ? .06 : 0), 0, 0); } }
   else { // follow camera
     const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), tt = mode === 'title', side = tt ? Math.sin(time * .13) * 3.4 : 0; tmp.set(p.x + sy * 5.8 + cy * side, p.y + (tt ? 1.5 + Math.sin(time * .09) * .8 : 2), p.z + cy * 5.8 - sy * side); if (chase.distanceTo(tmp) > 40) chase.copy(tmp); chase.lerp(tmp, 1 - Math.exp(-dt * 5)); rig.position.copy(chase); rig.quaternion.identity(); seat.position.set(0, 0, 0); seat.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); rig.updateMatrixWorld();
-    const ox = mode === 'title' && innerWidth > 900 ? -1.5 : 0; look.set(p.x - sy * 5 + cy * ox, p.y + .7 + (innerWidth < innerHeight && tt ? -1.4 : 0), p.z - cy * 5 - sy * ox); camera.lookAt(look); }
+    const ox = mode === 'title' && innerWidth > 700 ? -3 : 0; look.set(p.x - sy * 5 + cy * ox, p.y + .7 + (innerWidth < innerHeight && tt ? -5 : 0), p.z - cy * 5 - sy * ox); camera.lookAt(look); }
   rig.updateMatrixWorld(); camera.getWorldPosition(eye);
   sunL.position.set(p.x + SUN[0] * 20, p.y + SUN[1] * 20, p.z + SUN[2] * 20); sunL.target.position.set(p.x, p.y, p.z); sunL.intensity = 5.2 * model.lit; sky.intensity = .75 + .35 * model.lit;
   U.uBike.value.set(p.x, p.y, p.z); world.dust.uEye.value.copy(eye); world.dust.uVel.value.set(b.vel.x, b.vel.y, b.vel.z); world.dust.uLitUp.value = model.lit;
@@ -124,7 +125,7 @@ function draw(dt, vrOn) {
     world = buildWorld(scene, data, PAD);
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), dome = world.sky.clone(); es.add(dome); const gm = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 16, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(.42, .17, .09), side: THREE.BackSide })), gf = new THREE.Mesh(new THREE.CircleGeometry(30, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(.22, .12, .075) })); gm.position.y = 1; gf.rotation.x = -Math.PI / 2; gf.position.y = -7; es.add(gm, gf); dome.renderOrder = -1;
     const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; const env = pm.fromScene(es, .02).texture; renderer.toneMapping = tm;
-    model = buildBike(env); scene.add(model.root); smoke = buildSmoke(scene); demoStart(); window.__game = { THREE, scene, camera, renderer, bike, laps, bars, inp, world, model, startRide, toTitle, get view() { return view; }, set view(v) { view = v; }, get mode() { return mode; }, note, hold, trackAt, seat, rig, store, set comfort(v) { comfort = v; }, eye };
+    model = buildBike(env); scene.add(model.root); smoke = buildSmoke(scene); demoStart(); window.__game = { THREE, scene, camera, renderer, bike, laps, bars, inp, world, model, startRide, toTitle, get view() { return view; }, set view(v) { view = v; }, get mode() { return mode; }, get time() { return time; }, note, hold, trackAt, seat, rig, store, set comfort(v) { comfort = v; }, eye };
     renderer.compile(scene, camera); $('load').hidden = true; $('go').hidden = false;
   } catch (e) { console.error(e); $('msg').textContent = 'The canyon did not load: ' + e.message; }
 })();

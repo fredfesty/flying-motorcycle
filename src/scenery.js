@@ -9,10 +9,10 @@ export const U = { // shared by every material
 };
 const COMMON = /* glsl */`
 uniform vec3 uSun; uniform float uTime; uniform vec3 uBike; uniform float uBikeOn;
-const vec3 SUNC = vec3(4.3, 2.12, .92), SKYC = vec3(.36, .37, .60), BOUN = vec3(1.0, .44, .24);
+const vec3 SUNC = vec3(3.9, 1.95, .86), SKYC = vec3(.36, .37, .60), BOUN = vec3(1.0, .44, .24);
 vec3 haze(vec3 d){ float s = dot(normalize(d.xz + 1e-5), normalize(uSun.xz)) * .5 + .5; return mix(vec3(.62,.36,.46), vec3(2.05,.78,.24), pow(s, 2.2)); }
 vec3 fog(vec3 c, vec3 P, vec3 cam){ vec3 v = P - cam; float d = length(v); v /= d; float m = max(dot(v, uSun), 0.);
-  float f = 1. - exp(-pow(d * .00125, 1.15) * (1. + .9 * m * m) * exp(-max(P.y, 0.) * .003)); return mix(c, haze(v) * .82, f); }
+  float f = 1. - exp(-pow(d * .00125, 1.15) * (1. + .5 * m * m) * exp(-max(P.y, 0.) * .003)); return mix(c, haze(v) * .82, f); }
 float bikeShade(vec3 P){ vec3 q = uBike - P; float t = dot(q, uSun); vec3 o = q - uSun * t; float w = 1.15 + t * .012; return t > 0. ? 1. - .8 * uBikeOn * (1. - smoothstep(w * .35, w * 1.25, length(o))) : 1.; }
 `;
 const TAIL = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`;
@@ -31,7 +31,7 @@ async function bytes(url, onPart) {
 }
 export async function loadAll(base, progress) {
   const meta = await (await fetch(base + 'canyon.json')).json();
-  const [bin, rock, sand, water, macro, sky] = await Promise.all([bytes(base + 'canyon.bin', n => progress(n / 5.4e6)), texture(base + 'rock.webp', { aniso: 8 }), texture(base + 'sand.webp', { aniso: 8 }), texture(base + 'water.webp'), texture(base + 'macro.webp'), texture(base + 'sky.webp', { mip: false, repeat: false })]);
+  const [bin, rock, sand, water, macro, sky] = await Promise.all([bytes(base + 'canyon.bin', n => progress(n / 5.4e6)), texture(base + 'rock.webp', { aniso: 4 }), texture(base + 'sand.webp', { aniso: 4 }), texture(base + 'water.webp'), texture(base + 'macro.webp'), texture(base + 'sky.webp', { mip: false, repeat: false })]);
   sky.wrapS = THREE.RepeatWrapping; U.uRock.value = rock; U.uSand.value = sand; U.uWater.value = water; U.uMacro.value = macro; U.uSky.value = sky; U.uBands.value = bands();
   return { meta, bin };
 }
@@ -62,11 +62,11 @@ void main(){
   vec3 Nr = normalize(N + T * sl.x + vec3(0., 1., 0.) * sl.y);
   float bend = (mac.r - .5) * 13. + (big.b - .5) * 7. + (r.b - .5) * 2.2;
   vec3 rock = texture2D(uBands, vec2(.5, (vP.y + bend) / 104.)).rgb; rock *= rock;
-  float streak = mix(texture2D(uMacro, vec2(vP.x * .017, vP.y * .0035)).g, texture2D(uMacro, vec2(vP.z * .017, vP.y * .0035)).g, bw);
+  float streak = texture2D(uMacro, vec2((vP.x * .8 + vP.z * .6) * .02, vP.y * .0035)).g;
   rock *= mix(1., .46, smoothstep(.55, .86, streak) * .8); rock *= .50 + .95 * r.b * mix(.75, 1.2, big.b);
   // sand
   vec3 s = texture2D(uSand, vP.xz * .16).rgb; vec3 s2 = texture2D(uSand, vP.zx * .021).rgb;
-  vec3 sand = mix(vec3(.50, .235, .12), vec3(.68, .39, .215), smoothstep(.25, .75, mac.r + (s2.b - .5) * .7)); sand *= .50 + .92 * s.b; vec3 grit = texture2D(uRock, vP.xz * .045).rgb; sand = mix(sand, vec3(.36, .165, .095) * (.45 + grit.b), smoothstep(.50, .72, grit.b * .6 + mac.b * .55) * .75);
+  vec3 sand = mix(vec3(.50, .235, .12), vec3(.68, .39, .215), smoothstep(.25, .75, mac.r + (s2.b - .5) * .7)); sand *= .50 + .92 * s.b; sand = mix(sand, vec3(.36, .165, .095) * (.55 + s.b), smoothstep(.50, .70, s2.b * .55 + mac.b * .55) * .7);
   float wet = 1. - smoothstep(.12, 1.25, vP.y + (s2.b - .5) * .7); sand *= mix(1., .36, wet);
   vec3 Ns = normalize(N + vec3(s.r * 2. - 1., 0., s.g * 2. - 1.) * (.45 + 1.0 * near) + vec3(s2.r * 2. - 1., 0., s2.g * 2. - 1.) * .8);
   float k = smoothstep(.32, .68, steep + (r.b - .5) * .55);
