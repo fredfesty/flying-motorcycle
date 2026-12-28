@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flying motorcycle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ride a four-rotor flying motorcycle around a desert canyon at sunset, in a Quest 3 headset or on a normal screen.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c9531c'/%3E%3Cg fill='none' stroke='%23fff3e4' stroke-width='3'%3E%3Ccircle cx='9' cy='9' r='4.5'/%3E%3Ccircle cx='23' cy='9' r='4.5'/%3E%3Ccircle cx='9' cy='23' r='4.5'/%3E%3Ccircle cx='23' cy='23' r='4.5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+@font-face{font-family:'Sofia Sans Condensed';font-weight:600;src:url(lib/sofia-sans-condensed-latin-600-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Sofia Sans Condensed';font-weight:800;src:url(lib/sofia-sans-condensed-latin-800-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Sofia Sans';font-weight:400;src:url(lib/sofia-sans-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Sofia Sans';font-weight:600;src:url(lib/sofia-sans-latin-600-normal.woff2) format('woff2');font-display:swap}
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#3a1f22;color:#fff3e4;font:17px/1.45 'Sofia Sans',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#view,#view canvas{position:fixed;inset:0;display:block;touch-action:none}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:max(20px,env(safe-area-inset-top)) clamp(18px,5vw,72px) max(28px,env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(28,12,14,.9),rgba(28,12,14,.42) 45%,transparent 74%);overflow:auto}
+h1{font:800 clamp(46px,8.4vw,112px)/.9 'Sofia Sans Condensed','Arial Narrow',sans-serif;margin:auto 0 12px;letter-spacing:-.01em}
+#title p{margin:0 0 20px;max-width:46ch;font-size:19px}
+#go,#go label{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button,select{font:600 19px 'Sofia Sans',system-ui,sans-serif;min-height:54px;padding:0 26px;border-radius:10px;border:0;cursor:pointer;color:#fff3e4;background:rgba(255,243,228,.17)}select{padding:0 14px;font-size:17px}option{color:#111}
+#vr{background:#e2571b;color:#fff}button:hover{filter:brightness(1.15)}:focus-visible{outline:3px solid #fff3e4;outline-offset:3px}
+#load{height:8px;width:min(360px,100%);background:rgba(255,243,228,.2);border-radius:4px;overflow:hidden}#bar{height:100%;width:0;background:#e2571b}
+#msg{color:#ffb9a0;margin-top:12px}#msg:empty{display:none}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px 28px;margin:26px 0 0;max-width:1060px;font-size:16px}dt{font-weight:600;color:#ffb27a}dd{margin:0}
+.riding #title{display:none}#ride{display:none}.riding #ride{display:block}
+#say{position:fixed;top:12%;left:0;right:0;text-align:center;font:800 46px 'Sofia Sans Condensed',sans-serif;text-shadow:0 2px 14px #000;pointer-events:none}
+#hint{position:fixed;left:16px;top:14px;font-size:15px;opacity:.85;text-shadow:0 1px 5px #000}#bExit{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;padding:0 16px;font-size:16px;background:rgba(20,10,12,.55)}
+#thumb{display:none}@media(pointer:coarse){#hint{display:none}#thumb{display:block}}
+#pad,#power{position:fixed;bottom:max(26px,env(safe-area-inset-bottom));touch-action:none;background:rgba(20,10,12,.4);border:2px solid rgba(255,243,228,.4)}
+#pad{left:max(20px,env(safe-area-inset-left));width:136px;height:136px;border-radius:50%;display:grid;place-items:center}#pad i{width:56px;height:56px;border-radius:50%;background:rgba(255,243,228,.75)}
+#power{right:max(20px,env(safe-area-inset-right));width:64px;height:172px;border-radius:14px;overflow:hidden}#power i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#e2571b}#power b{position:absolute;inset:auto 0 6px;text-align:center;font-size:15px}
+#extra{position:fixed;right:98px;bottom:max(26px,env(safe-area-inset-bottom));display:grid;gap:8px}#extra button{min-height:48px;padding:0 14px;font-size:16px;touch-action:none;background:rgba(20,10,12,.55)}
+@media(max-height:620px){dl{display:none}h1{font-size:52px}}@media(max-width:560px){dl{grid-template-columns:1fr 1fr;font-size:15px;gap:10px 18px;margin-top:18px}#title p{font-size:17px;margin-bottom:14px}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<main id="title">
+  <h1>Flying motorcycle</h1>
+  <p>Four rotors, one desert canyon, sunset. Learn to hover, then see how fast you can lap it.</p>
+  <div id="load" role="progressbar" aria-label="Loading the canyon"><div id="bar"></div></div>
+  <div id="go" hidden>
+    <button id="vr" hidden>Ride in VR</button>
+    <button id="flat">Ride on this screen</button>
+    <label for="comfort">Tilt of your view <select id="comfort"><option value="level">None, steadiest</option><option value="gentle">Gentle</option><option value="full">Full, may feel sick</option></select></label>
+  </div>
+  <div id="msg" role="status"></div>
+  <dl>
+    <div><dt>Twist right grip</dt><dd>Power. Half a twist hovers.</dd></div>
+    <div><dt>Push or pull the bars</dt><dd>Push to go. Pull to slow down and climb.</dd></div>
+    <div><dt>Lean the bars</dt><dd>Turn. The nose follows.</dd></div>
+    <div><dt>Left X or thumbstick</dt><dd>Boost.</dd></div>
+    <div><dt>Hold A, hold B</dt><dd>A repairs. B restarts.</dd></div>
+    <div id="novr"><dt>Keyboard</dt><dd>WASD, Space up, Shift down, F boost, R repair, T restart, C view.</dd></div>
+  </dl>
+</main>
+<div id="ride"><div id="say"></div><div id="hint">WASD tilt and lean, Space up, Shift down, F boost, R repair, T restart, C view</div><button id="bExit">Stop</button>
+  <div id="thumb"><div id="pad" aria-label="Tilt and lean"><i></i></div><div id="extra"><button id="bBoost">Boost</button><button id="bFix">Hold: repair</button><button id="bAgain">Hold: restart</button></div><div id="power" aria-label="Power"><i></i><b>Power</b></div></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

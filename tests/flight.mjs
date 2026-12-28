@@ -1,0 +1,40 @@
+// Flies the real physics without graphics. Run: node tests/flight.mjs
+import assert from 'node:assert/strict';
+import { makeBike, step, repair, reset, G } from '../src/physics.js';
+import { autopilot } from '../src/autopilot.js';
+import { makeLaps, updateLaps, clock } from '../src/laps.js';
+import { makeBars, calibrate, readBars, FEEL } from '../src/bars.js';
+import * as W from '../src/world.js';
+const DT = 1 / 120, run = (b, t, f) => { for (let i = 0; i < t / DT; i++) step(b, typeof f === 'function' ? f(b) : f, DT); return b; };
+const N = { pitch: 0, roll: 0, twist: .5, boost: false }, air = (s = 100, y = 25) => { const b = makeBike(), p = W.trackAt(s); Object.assign(b.pos, { x: p.x, y, z: p.z }); b.yaw = Math.atan2(-p.dx, -p.dz); b.grounded = false; return b; };
+const fwd = b => -b.vel.x * Math.sin(b.yaw) - b.vel.z * Math.cos(b.yaw);
+let n = 0, bad = 0; const test = (name, f) => { try { const r = f(); console.log('ok  ' + name + (r ? '  -> ' + r : '')); n++; } catch (e) { bad++; console.log('BAD ' + name + '  ' + e.message.slice(0, 300)); } };
+test('sits still on the pad with the grip closed', () => { const b = run(makeBike(), 4, { ...N, twist: 0 }); assert(Math.abs(b.pos.y - W.PAD.y - .62) < .1 && b.speed < .1); });
+test('takes off when you twist', () => { const b = run(makeBike(), 3, { ...N, twist: .8 }); assert(b.pos.y > W.PAD.y + 4); return `${(b.pos.y - W.PAD.y).toFixed(1)} m up in 3 s`; });
+test('half twist holds height', () => { const b = run(air(), 6, N); assert(Math.abs(b.pos.y - 25) < .5); });
+test('closed grip sinks gently', () => { const b = run(air(100, 60), 3, { ...N, twist: 0 }); assert(b.vel.y < -4 && b.vel.y > -13); return `${(-b.vel.y).toFixed(1)} m/s`; });
+test('bar forward = go forward, holding height', () => { const b = run(air(20, 30), 4, { ...N, pitch: 1 }); assert(fwd(b) > 18 && Math.abs(b.pos.y - 30) < 5); return `${(fwd(b) * 3.6).toFixed(0)} km/h after 4 s, height change ${(b.pos.y - 30).toFixed(1)} m`; });
+test('pull back at speed = climb and slow', () => { const b = air(20, 30); run(b, 4, { ...N, pitch: 1 }); const y = b.pos.y, v = fwd(b); run(b, 1.5, { ...N, pitch: -1 }); assert(b.pos.y > y + 1.5 && fwd(b) < v - 5, [y, b.pos.y, v, fwd(b), b.pitch].join()); return `+${(b.pos.y - y).toFixed(1)} m, -${((v - fwd(b)) * 3.6).toFixed(0)} km/h in 1.5 s`; });
+test('lean right = turn right', () => { const b = air(20, 90); run(b, 2, { ...N, pitch: .7 }); const y = b.yaw; run(b, 1, { ...N, pitch: .5, roll: .6 }); assert(b.yaw < y - .2 && b.roll < 0); return `${((y - b.yaw) * 57.3).toFixed(0)} degrees in 1 s`; });
+test('boost while tilted = much faster forward; boost level = up', () => { const a = run(air(20, 60), 2, { ...N, pitch: 1 }), b = run(air(20, 60), 2, { ...N, pitch: 1, boost: true }), c = run(air(20, 40), 2, { ...N, boost: true }); assert(fwd(b) > fwd(a) * 1.3 && c.pos.y > 52 && fwd(c) < 2); return `${(fwd(a) * 3.6).toFixed(0)} vs ${(fwd(b) * 3.6).toFixed(0)} km/h`; });
+const wall = (v) => { const p = W.trackAt(100), b = air(100, 25); b.yaw += -Math.PI / 2; const o = W.trackAt(100); let k = 0; while (W.solid(b.pos.x, b.pos.y, b.pos.z).dist > 5 && k++ < 200) { b.pos.x += -Math.sin(b.yaw); b.pos.z += -Math.cos(b.yaw); } b.vel.x = -Math.sin(b.yaw) * v; b.vel.z = -Math.cos(b.yaw) * v; let e = []; for (let i = 0; i < 120 * 2; i++) { step(b, N, DT); e.push(...b.events.splice(0)); } return { b, e }; };
+test('slow wall touch: no damage, still flying', () => { const { b } = wall(4.5); assert(b.health.every(h => h === 1)); assert(b.pos.y > 15 && Math.abs(b.pitch) < .4); });
+test('medium hit bends a rotor', () => { const { b, e } = wall(12); assert(e.some(x => x.type === 'bent') && !b.health.includes(0)); return b.health.join(' '); });
+test('big hit knocks one out, but only ever one', () => { const { b } = wall(30); assert.equal(b.health.filter(h => h === 0).length, 1); return b.health.join(' '); });
+for (let i = 0; i < 4; i++) test(`three rotors (no. ${i} dead) can still hover`, () => { const b = air(100, 30); b.health[i] = 0; run(b, 6, N); assert(b.pos.y > 14, 'y ' + b.pos.y); assert(Math.abs(b.roll) < .5 && Math.abs(b.pitch) < .5); return `height ${b.pos.y.toFixed(0)}, tilt ${(b.pitch * 57).toFixed(0)}/${(b.roll * 57).toFixed(0)} deg, turning ${(b.wy * 57).toFixed(0)} deg/s`; });
+test('a bent rotor pulls to its side', () => { const b = air(100, 40); b.health[1] = .55; run(b, 2, N); assert(b.roll < -.01); return `${(b.roll * 57).toFixed(1)} deg`; });
+test('repair fixes everything', () => { const b = makeBike(); b.health[2] = 0; repair(b); assert(b.health.every(h => h === 1)); });
+test('never gets inside rock, whatever you do', () => { let worst = 9, s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 12; k++) { const b = air(k * 350 + 30, 20); let inp = N; for (let i = 0; i < 120 * 25; i++) { if (i % 60 === 0) inp = { pitch: r() * 1.6 - .5, roll: r() * 2 - 1, twist: r(), boost: r() > .8 }; step(b, inp, DT); assert(Number.isFinite(b.pos.x + b.yaw + b.pitch)); worst = Math.min(worst, W.solid(b.pos.x, b.pos.y, b.pos.z).dist); } } assert(worst > -.6, 'worst ' + worst); return `closest ${worst.toFixed(2)} m`; });
+for (const [name, o] of [['gentle', { skill: .55, cruise: 20 }], ['normal', { skill: .8, cruise: 29 }], ['fast', { skill: 1.15, cruise: 40 }]])
+  test(`robot rider, ${name}: 2 full laps`, () => { const b = makeBike(), l = makeLaps(); updateLaps(l, b, 0); let ev = [], hits = 0, top = 0, t = 0; while (l.count < 2 && t < 900) { step(b, autopilot(b, o), DT); t += DT; for (const e of b.events.splice(0)) if (e.type !== 'scrape') hits++; const q = updateLaps(l, b, DT); if (q) ev.push(q); top = Math.max(top, b.speed); } assert.equal(l.count, 2, JSON.stringify({ ev, s: l.s, next: l.next, hits, h: b.health, pos: b.pos })); return `best ${clock(l.best)}, top ${(top * 3.6).toFixed(0)} km/h, ${hits} hits`; });
+test('robot rider can limp a lap on three rotors', () => { const b = makeBike(), l = makeLaps(); b.health[1] = 0; let t = 0, hits = 0; updateLaps(l, b, 0); while (l.count < 1 && t < 900) { step(b, autopilot(b, { skill: .5, cruise: 17, alt: 16 }), DT); t += DT; updateLaps(l, b, DT); for (const e of b.events.splice(0)) if (e.type !== 'scrape') hits++; } assert.equal(l.count, 1); return `${clock(l.last)}, ${hits} hits`; });
+// ---- handlebars
+const qx = a => ({ x: Math.sin(a / 2), y: 0, z: 0, w: Math.cos(a / 2) }), hand = (x, y, z, a = 0) => ({ position: { x, y, z }, quaternion: qx(a) });
+const bar = (dx, dz, slope = 0, tw = 0) => [hand(-.3 + dx, 1 + slope / 2, -.4 + dz), hand(.3 + dx, 1 - slope / 2, -.4 + dz, tw)];
+const fresh = () => { const b = makeBars(); assert(calibrate(b, ...bar(0, 0))); return b; };
+test('bars: at rest = nothing', () => { const o = readBars(fresh(), ...bar(0, 0)); assert(!o.pitch && !o.roll && o.twist < .01); });
+test('bars: push forward / pull back', () => { assert(readBars(fresh(), ...bar(0, -.14)).pitch > .95); assert(readBars(fresh(), ...bar(0, .14)).pitch < -.95); });
+test('bars: lean by sliding or by sloping', () => { assert(readBars(fresh(), ...bar(.15, 0)).roll > .9); assert(readBars(fresh(), ...bar(0, 0, .28)).roll > .9); assert(readBars(fresh(), ...bar(-.15, 0)).roll < -.9); });
+test('bars: roll the grip back = power, and it cannot get stuck', () => { const b = fresh(); let o; for (let a = 0; a <= .55; a += .05) o = readBars(b, ...bar(0, 0, 0, a)); assert(o.twist > .45 && o.twist < .58); for (let a = .5; a <= 1.8; a += .05) o = readBars(b, ...bar(0, 0, 0, a)); assert.equal(+o.twist.toFixed(3), 1); for (let a = 1.8; a >= .6; a -= .05) o = readBars(b, ...bar(0, 0, 0, a)); assert(o.twist < .01); });
+test('bars: works facing any way in the room', () => { const rot = ([l, r]) => [l, r].map(h => ({ position: { x: h.position.z, y: h.position.y, z: -h.position.x }, quaternion: h.quaternion })); const b = makeBars(); calibrate(b, ...rot(bar(0, 0))); assert(readBars(b, ...rot(bar(0, -.14))).pitch > .95); });
+console.log(`\n${n} passed, ${bad} failed.`); process.exit(bad ? 1 : 0);
