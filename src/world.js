@@ -130,6 +130,27 @@ export const ARCHES = [.215, .47, .70].map((f, i) => {
   return { s: f * T.L, x: p.x, z: p.z, dx: p.dx, dz: p.dz, pts };
 });
 
+// ---- Things people left behind. Each finds itself a flat, dry spot near its place on the track.
+const WANT = [['cabin', .035, 1, 0], ['pickup', .043, 1, 0], ['sedan', .085, -1, 0], ['cabin', .175, -1, 1], ['sedan', .187, -1, 1], ['pickup', .262, 1, 1], ['cabin', .29, 1, 2], ['sedan', .36, -1, 0], ['pickup', .405, 1, 0], ['cabin', .43, -1, 0], ['sedan', .52, 1, 1], ['cabin', .595, 1, 1], ['pickup', .604, 1, 1], ['sedan', .66, -1, 0], ['cabin', .745, -1, 2], ['pickup', .755, -1, 0], ['sedan', .87, 1, 1], ['cabin', .925, -1, 0], ['pickup', .935, -1, 1]];
+export const PROPS = WANT.map(([type, f, side, look], i) => {
+  const big = type === 'cabin', R = big ? 4 : 2.4; let best = 1e9, out;
+  for (let ds = -30; ds <= 30; ds += 5) for (let o = big ? 19 : 15; o <= 32; o += 1) {
+    const s = f * T.L + ds, p = trackAt(s), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side, lamp = Math.abs(mod(s - 30 + T.L / 144, T.L / 72) - T.L / 144);
+    if (lamp < 7 && Math.abs(o - 24) < 6 || Math.abs(nearest(x, z).d) < o - 1) continue;
+    let lo = 1e9, hi = -1e9; for (let k = 0; k < 9; k++) { const a = k * .785, r = k === 8 ? 0 : R, h = height(x + Math.cos(a) * r, z + Math.sin(a) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    const cost = hi - lo + (lo < 1.7 ? 9 : 0) + Math.abs(ds) * .008; if (cost < best) { best = cost; const c = height(x, z), g = noise(i * 7.3, 2.2); out = { type, look, x, z, s: mod(s, T.L), lo, hi, y: big ? hi - .12 : c, r: big ? 5.6 : 3.2, yaw: Math.atan2(p.dz * side, -p.dx * side) + (big ? g * .5 : g * 3 + 1.2) }; }
+  }
+  if (big) out.box = { hx: 2.95, hy: 1.75, hz: 2.4, cy: 1.75 }; else out.box = { hx: .92, hy: .8, hz: 2.3, cy: .72 };
+  return out;
+});
+function boxDist(b, p, x, y, z, hit) { // closest face of a turned box
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - b.x, dz = z - b.z, l = [c * dx - s * dz, y - b.y - p.cy, s * dx + c * dz], h = [p.hx, p.hy, p.hz], q = l.map((v, i) => Math.abs(v) - h[i]), far = Math.max(...q); let n, d;
+  if (far <= 0) { const k = q.indexOf(far); d = far; n = [0, 0, 0]; n[k] = Math.sign(l[k]) || 1; } else { n = q.map((v, i) => Math.max(v, 0) * Math.sign(l[i])); d = Math.hypot(...n); n = n.map(v => v / d); }
+  if (d < hit.dist) { hit.dist = d; hit.nx = c * n[0] + s * n[2]; hit.ny = n[1]; hit.nz = -s * n[0] + c * n[2]; hit.water = false; }
+}
+/** Is this point inside a cabin or car? (used for their shadows) */
+export function inProp(x, y, z) { for (const b of PROPS) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 14) continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), p = b.box; if (Math.abs(c * dx - s * dz) < p.hx && Math.abs(s * dx + c * dz) < p.hz && y > b.y - 1 && y < b.y + p.cy + p.hy) return true; } return false; }
+
 const E = .35;
 /** Distance to the nearest solid thing, and which way is out. Reuses one object. */
 const HIT = { dist: 0, nx: 0, ny: 1, nz: 0, water: false };
@@ -140,6 +161,7 @@ export function solid(x, y, z) {
   HIT.dist = (y - h) * l; HIT.nx = -gx * l; HIT.ny = l; HIT.nz = -gz * l; HIT.water = false;
   if (y < HIT.dist) { HIT.dist = y; HIT.nx = HIT.nz = 0; HIT.ny = 1; HIT.water = true; }
   if (Math.hypot(x - PAD.x, z - PAD.z) < PAD.r && y - PAD.y < HIT.dist && y > PAD.y - 1.5) { HIT.dist = y - PAD.y; HIT.nx = HIT.nz = 0; HIT.ny = 1; HIT.water = false; }
+  if (y < 14) for (const b of PROPS) if ((x - b.x) ** 2 + (z - b.z) ** 2 < 120) boxDist(b, b.box, x, y, z, HIT);
   for (const a of ARCHES) {
     if ((x - a.x) ** 2 + (z - a.z) ** 2 > 5000) continue;
     for (const p of a.pts) {

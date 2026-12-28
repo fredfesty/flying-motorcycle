@@ -1,6 +1,7 @@
 // Draws the canyon. Heavy light work is baked (tools/bake.mjs), so each pixel
 // stays cheap enough for a Quest 3: no live shadows and no post effects.
 import * as THREE from 'three';
+import { buildRelics, buildBirds } from './relics.js';
 import { SUN, LENGTH, trackAt, nearest, height, clamp } from './world.js';
 
 export const U = { // shared by every material
@@ -16,7 +17,7 @@ vec3 fog(vec3 c, vec3 P, vec3 cam){ vec3 v = P - cam; float d = length(v); v /= 
 float bikeShade(vec3 P){ vec3 q = uBike - P; float t = dot(q, uSun); vec3 o = q - uSun * t; float w = 1.15 + t * .012; return t > 0. ? 1. - .8 * uBikeOn * (1. - smoothstep(w * .35, w * 1.25, length(o))) : 1.; }
 `;
 const TAIL = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`;
-const mat = (o) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...(o.uniforms || {}) }, fragmentShader: COMMON + o.fragmentShader.replace('#END', TAIL), vertexShader: COMMON + o.vertexShader });
+export const mat = (o) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...(o.uniforms || {}) }, fragmentShader: COMMON + o.fragmentShader.replace('#END', TAIL), vertexShader: COMMON + o.vertexShader });
 
 // ------------------------------------------------------------------ loading
 async function texture(url, { repeat = true, mip = true, aniso = 4 } = {}) {
@@ -68,7 +69,7 @@ void main(){
   vec3 s = texture2D(uSand, vP.xz * .16).rgb; vec3 s2 = texture2D(uSand, vP.zx * .021).rgb;
   vec3 sand = mix(vec3(.50, .235, .12), vec3(.68, .39, .215), smoothstep(.25, .75, mac.r + (s2.b - .5) * .7)); sand *= .50 + .92 * s.b; sand = mix(sand, vec3(.36, .165, .095) * (.55 + s.b), smoothstep(.50, .70, s2.b * .55 + mac.b * .55) * .7);
   float wet = 1. - smoothstep(.12, 1.25, vP.y + (s2.b - .5) * .7); sand *= mix(1., .36, wet);
-  vec3 Ns = normalize(N + vec3(s.r * 2. - 1., 0., s.g * 2. - 1.) * (.45 + 1.0 * near) + vec3(s2.r * 2. - 1., 0., s2.g * 2. - 1.) * .8);
+  vec3 Ns = normalize(N + vec3(s.r * 2. - 1., 0., s.g * 2. - 1.) * (.30 + .32 * near) + vec3(s2.r * 2. - 1., 0., s2.g * 2. - 1.) * .55);
   float k = smoothstep(.32, .68, steep + (r.b - .5) * .55);
   vec3 alb = mix(sand, rock, k), n = normalize(mix(Ns, Nr, k));
   float sun = smoothstep(.12, .88, vL.r) * max(dot(n, uSun), 0.) * bikeShade(vP);
@@ -235,10 +236,11 @@ export function buildWorld(scene, { meta, bin }, PAD) {
   const sh = meta.shade, map = new Uint8Array(bin, sh.at, sh.n * sh.m);
   /** 0 = in shadow, 1 = in sunshine */
   const sunny = (x, z, y) => { const u = clamp((x - sh.x) / sh.st, 0, sh.n - 1.01), v = clamp((z - sh.z) / sh.st, 0, sh.m - 1.01), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * sh.n + i, h = (map[o] * (1 - f) + map[o + 1] * f) * (1 - g) + (map[o + sh.n] * (1 - f) + map[o + sh.n + 1] * f) * g; return clamp((y - h) / 5 + .5, 0, 1); };
-  const rock = buildRock(scene, meta, bin), sky = buildSky(scene); buildRiver(scene, sunny); const { list: plants, close } = buildPlants(scene, meta, bin), last = { x: 1e9, y: 0, z: 0, fx: 0, fz: 0 }, dust = buildDust(scene); buildGate(scene, sunny, PAD);
-  return { sunny, dust, sky, rock, plants, detail: 1,
+  const rock = buildRock(scene, meta, bin), sky = buildSky(scene); buildRiver(scene, sunny); const { list: plants, close } = buildPlants(scene, meta, bin), last = { x: 1e9, y: 0, z: 0, fx: 0, fz: 0 }, dust = buildDust(scene); buildGate(scene, sunny, PAD); const relics = buildRelics(scene, sunny), flock = buildBirds(scene, sunny);
+  return { sunny, dust, sky, rock, plants, relics, flock, detail: 1,
     update(t, eye, fx, fz) { U.uTime.value = t; const at = nearest(eye.x, eye.z), see = eye.y < 60 && Math.abs(at.d) < 60 ? meta.vis[Math.floor(at.s / LENGTH * meta.nCanyon) % meta.nCanyon] : null;
       rock.forEach((o, i) => { const l = o.userData.lod; if (!l) return; o.visible = !see || see[i] === '1'; const d = o.position.distanceTo(eye) - 75; o.geometry.index = l[d < 170 ? 0 : d < 420 ? 1 : 2]; });
       for (const p of plants) { const c = p.userData, d = Math.hypot(c.c.x - eye.x, c.c.z - eye.z) - c.r; p.visible = d < c.far * this.detail && (!see || see[c.seg] === '1'); }
+      for (const o of relics) { const u = o.userData; o.visible = Math.hypot(o.position.x - eye.x, o.position.z - eye.z) < u.r && (!see || see[Math.floor(u.s / LENGTH * meta.nCanyon) % meta.nCanyon] === '1'); }
       if (Math.hypot(eye.x - last.x, eye.y - last.y, eye.z - last.z) > 5 || fx * last.fx + fz * last.fz < .96) { Object.assign(last, { x: eye.x, y: eye.y, z: eye.z, fx, fz }); refreshClose(close, eye, fx, fz); } } };
 }

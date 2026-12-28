@@ -125,7 +125,7 @@ function draw(dt, vrOn) {
   rig.updateMatrixWorld(); camera.getWorldPosition(eye);
   sunL.position.set(p.x + SUN[0] * 20, p.y + SUN[1] * 20, p.z + SUN[2] * 20); sunL.target.position.set(p.x, p.y, p.z); sunL.intensity = 5.2 * model.lit; sky.intensity = .75 + .35 * model.lit;
   U.uBike.value.set(p.x, p.y, p.z); world.dust.uEye.value.copy(eye); world.dust.uVel.value.set(b.vel.x, b.vel.y, b.vel.z); world.dust.uLitUp.value = model.lit;
-  b.health.forEach((h, i) => { if (h < 1 && dt && Math.random() < dt * (h ? 6 : 26)) { model.rotors[i].grp.getWorldPosition(tmp); smoke.puff(tmp, look.set(b.vel.x, b.vel.y, b.vel.z), false); } }); smoke.update(dt);
+  b.health.forEach((h, i) => { if (h < 1 && dt && Math.random() < dt * (h ? 6 : 26)) { model.rotors[i].grp.getWorldPosition(tmp); smoke.puff(tmp, look.set(b.vel.x, b.vel.y, b.vel.z), false); } }); smoke.update(dt); if (dt) world.flock.step(Math.min(dt, .05), time, p);
   camera.getWorldDirection(tmp); { const l = Math.hypot(tmp.x, tmp.z) || 1; world.update(time, eye, tmp.x / l, tmp.z / l); } note.tick(); note.mesh.visible &&= mode === 'ride'; if (!vrOn) { $('say').textContent = view === 'chase' ? note.text.split('|')[0] : ''; }
   audio.update(b, time); if (vrOn && dt && time > rumbleAt) { rumbleAt = time + .09; const bent = b.health.some(h => h > 0 && h < 1) ? .22 : 0, v = b.grounded ? .03 : .05 + .07 * inp.twist + (inp.boost ? .25 : 0) + bent; buzz('left', v, 100); buzz('right', v, 100); }
   renderer.render(scene, camera);

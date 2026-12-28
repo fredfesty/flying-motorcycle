@@ -23,7 +23,7 @@ function march(x, y, z, dx, dy, dz, max, arch) { // returns hit distance or -1
     const px = x + dx * t, py = y + dy * t, pz = z + dz * t;
     if (dy > 0 && py > 175) return -1;
     const h = hg(px, pz); if (py < h) return t;
-    if (arch && inArch(px, py, pz)) return t;
+    if (arch && (inArch(px, py, pz) || py < 14 && W.inProp(px, py, pz))) return t;
     t += Math.max(1.2, Math.min((py - h) * .35, 12));
     if (arch) t = Math.min(t, t + 0);
   }
@@ -140,7 +140,7 @@ console.log('far country ready');
 
 // --- plants and rocks. Each: x,y,z,turn,size,sun,sky,bounce
 const kinds = ['saguaro', 'barrel', 'shrub', 'grass', 'rock', 'boulder', 'lamp'], items = kinds.map(() => []);
-const add = (k, x, z, size, sink = 0) => { const y = W.height(x, z), n = gradN(x, z), l = light(x, y, z, 0, 1, 0); items[kinds.indexOf(k)].push([x, y - sink * size, z, rnd() * 6.283, size, ...l, W.nearest(x, z).s]); };
+const add = (k, x, z, size, sink = 0) => { if (W.PROPS.some(p => Math.hypot(x - p.x, z - p.z) < p.r + (k === 'grass' ? -1.2 : k === 'saguaro' ? 1.5 : 0))) return; const y = W.height(x, z), n = gradN(x, z), l = light(x, y, z, 0, 1, 0); items[kinds.indexOf(k)].push([x, y - sink * size, z, rnd() * 6.283, size, ...l, W.nearest(x, z).s]); };
 const area = Math.round(L);
 for (let i = 0; i < area * 15; i++) {
   const s = rnd() * L, o = (rnd() * 2 - 1) * 56, p = W.trackAt(s), x = p.x - p.dz * o, z = p.z + p.dx * o, y = W.height(x, z);

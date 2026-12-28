@@ -7,7 +7,7 @@ export const EYE = new THREE.Vector3(0, 1.06, .08);
 const S = THREE.MathUtils.smoothstep;
 
 /** Smooth hull through rings. ring: [z, y, halfWidth, halfHeight, squareness] */
-function hull(rings, mat, seg = 32, sub = 6) {
+export function hull(rings, mat, seg = 32, sub = 6) {
   const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), R = [];
   for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sub; k++) { const g = n => rings[Math.max(0, Math.min(rings.length - 1, n))]; R.push(rings[0].map((_, q) => cr(g(i - 1)[q], g(i)[q], g(i + 1)[q], g(i + 2)[q], k / sub))); }
   R.push(rings.at(-1)); const P = [], I = [];

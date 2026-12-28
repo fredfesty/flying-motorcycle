@@ -50,6 +50,7 @@ On a phone: right thumb slides Power (let go to hover), left thumb tilts and tur
 - A hit above about 25 km/h bends a rotor. The bike pulls to that side.
 - A hit above about 54 km/h knocks a rotor out. You can still fly on three, but it is hard work.
 - Damage stays until you repair or restart.
+- The old cabins and rusted cars are solid too. Plants, fences and birds are not.
 
 ## Changing how it feels
 
@@ -60,6 +61,7 @@ On a phone: right thumb slides Power (let go to hover), left thumb tilts and tur
 
 - There is no build step. The page runs the files as they are.
 - `src/world.js` is the shape of the canyon. After changing it run `node tools/bake.mjs`.
+- `src/relics.js` makes the cabins, cars, fences and birds. Where they stand is in `src/world.js` (`WANT`).
 - `tools/bake-textures.mjs` paints the rock, sand, water and sky.
 - Tests: `node tests/flight.mjs`, `node tests/bars-flight.mjs`. With a web server on port 8123 here: `node tests/screen.cjs keys` and `IWER=.../iwer.min.js node tests/headset.cjs`.
 - `lib/` holds three.js (MIT) and the Sofia Sans fonts (OFL).
